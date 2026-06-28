@@ -1,0 +1,32 @@
+{
+  "date": "2026-06-28",
+  "url": "http://localhost:3001",
+  "designScore": "A-",
+  "aiSlopScore": "A",
+  "categoryGrades": {
+    "hierarchy": "A",
+    "typography": "A-",
+    "spacing": "A",
+    "color": "A",
+    "interaction": "B+",
+    "responsive": "B+",
+    "content": "A",
+    "aiSlop": "A",
+    "motion": "A",
+    "performance": "A"
+  },
+  "findings": [
+    {
+      "id": "FINDING-001",
+      "title": "Undersized touch targets on main switcher buttons",
+      "impact": "medium",
+      "category": "interaction"
+    },
+    {
+      "id": "FINDING-002",
+      "title": "Minor touch target heights under 44px in driver auth modal",
+      "impact": "polish",
+      "category": "interaction"
+    }
+  ]
+}
