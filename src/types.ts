@@ -71,6 +71,8 @@ export interface SeniorProfile {
   caregiverPhone: string;
   address: string;
   preferredService: string;
+  profileType?: string;
+  courierItemType?: string;
 }
 
 export interface B2BContract {

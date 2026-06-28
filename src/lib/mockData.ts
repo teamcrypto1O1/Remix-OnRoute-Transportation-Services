@@ -49,7 +49,9 @@ export const INITIAL_SENIORS: SeniorProfile[] = [
     caregiverName: 'Sarah Jenkins (Daughter)',
     caregiverPhone: '727-555-0143',
     address: '12410 Hudson Ave, Hudson, FL 34669',
-    preferredService: 'Prescription Delivery'
+    preferredService: 'Prescription Delivery',
+    profileType: 'caregiver',
+    courierItemType: 'Rx Medication'
   },
   {
     id: 'snr-2',
@@ -60,7 +62,9 @@ export const INITIAL_SENIORS: SeniorProfile[] = [
     caregiverName: 'David Miller (Son)',
     caregiverPhone: '727-555-9281',
     address: '14105 Beach Blvd, Hudson, FL 34667',
-    preferredService: 'Safe Ride'
+    preferredService: 'Safe Ride',
+    profileType: 'for myself',
+    courierItemType: ''
   },
   {
     id: 'snr-3',
@@ -71,7 +75,9 @@ export const INITIAL_SENIORS: SeniorProfile[] = [
     caregiverName: 'Robert Vance (Husband)',
     caregiverPhone: '727-555-4819',
     address: '15830 Windward Dr, Hudson, FL 34667',
-    preferredService: 'Grocery Errand'
+    preferredService: 'Grocery Errand',
+    profileType: 'caregiver',
+    courierItemType: 'Groceries'
   },
   {
     id: 'snr-4',
@@ -82,7 +88,9 @@ export const INITIAL_SENIORS: SeniorProfile[] = [
     caregiverName: 'Emily Carter (Wife)',
     caregiverPhone: '727-555-7733',
     address: '9420 Old Dixie Hwy, Hudson, FL 34669',
-    preferredService: 'Safe Ride'
+    preferredService: 'Safe Ride',
+    profileType: 'courier',
+    courierItemType: 'Documents'
   }
 ];
 

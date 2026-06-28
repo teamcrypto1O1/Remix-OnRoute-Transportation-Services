@@ -15,10 +15,14 @@ import {
   Clock,
   Heart,
   Wrench,
-  Activity
+  Activity,
+  Edit2,
+  Save,
+  Check
 } from 'lucide-react';
 import { TripRequest, Driver, SeniorProfile, B2BContract, ServiceType } from '../types';
 import { INITIAL_SENIORS, INITIAL_CONTRACTS } from '../lib/mockData';
+import { Onboard } from '../lib/onboard';
 
 interface BackendDashboardProps {
   trips: TripRequest[];
@@ -26,6 +30,8 @@ interface BackendDashboardProps {
   onManualDispatch: (tripId: string, driverId: string) => void;
   onCancelTripAdmin: (tripId: string) => void;
   onInjectMockTrip: (type: ServiceType) => void;
+  onAddTrip?: (trip: TripRequest) => void;
+  onboardEngine?: Onboard;
 }
 
 export const BackendDashboard: React.FC<BackendDashboardProps> = ({
@@ -34,8 +40,26 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
   onManualDispatch,
   onCancelTripAdmin,
   onInjectMockTrip,
+  onAddTrip,
+  onboardEngine,
 }) => {
-  const [activeTab, setActiveTab] = useState<'ops' | 'crm' | 'b2b' | 'compliance'>('ops');
+  const [activeTab, setActiveTab] = useState<'ops' | 'crm' | 'b2b'>('ops');
+
+  // Direct Telephony Intake States
+  const [showManualIntake, setShowManualIntake] = useState(false);
+  const [intakeName, setIntakeName] = useState('');
+  const [intakePhone, setIntakePhone] = useState('');
+  const [intakePickup, setIntakePickup] = useState('');
+  const [intakeDropoff, setIntakeDropoff] = useState('');
+  const [intakeService, setIntakeService] = useState<ServiceType>('ride');
+  const [intakeMiles, setIntakeMiles] = useState(5.0);
+  const [intakeNotes, setIntakeNotes] = useState('');
+  const [intakeChecklist, setIntakeChecklist] = useState({
+    helpToDoor: true,
+    carryInside: false,
+    wellnessCheck: false,
+    companionSeat: false,
+  });
   
   // Senior CRM States
   const [seniors, setSeniors] = useState<SeniorProfile[]>(INITIAL_SENIORS);
@@ -50,7 +74,53 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
     caregiverPhone: '',
     address: '',
     preferredService: 'Safe Ride',
+    profileType: 'for myself',
+    courierItemType: '',
   });
+
+  // CRM Card Inline Editing States
+  const [editingSeniorId, setEditingSeniorId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAge, setEditAge] = useState(75);
+  const [editCondition, setEditCondition] = useState('');
+  const [editNotes, setEditNotes] = useState('');
+  const [editCaregiverName, setEditCaregiverName] = useState('');
+  const [editCaregiverPhone, setEditCaregiverPhone] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editPreferredService, setEditPreferredService] = useState('');
+  const [editProfileType, setEditProfileType] = useState('for myself');
+  const [editCourierItemType, setEditCourierItemType] = useState('');
+
+  const handleStartEdit = (senior: SeniorProfile) => {
+    setEditingSeniorId(senior.id);
+    setEditName(senior.name);
+    setEditAge(senior.age);
+    setEditCondition(senior.condition);
+    setEditNotes(senior.notes);
+    setEditCaregiverName(senior.caregiverName);
+    setEditCaregiverPhone(senior.caregiverPhone);
+    setEditAddress(senior.address);
+    setEditPreferredService(senior.preferredService);
+    setEditProfileType(senior.profileType || 'for myself');
+    setEditCourierItemType(senior.courierItemType || '');
+  };
+
+  const handleSaveEdit = (id: string) => {
+    setSeniors(prev => prev.map(s => s.id === id ? {
+      ...s,
+      name: editName,
+      age: editAge,
+      condition: editCondition,
+      notes: editNotes,
+      caregiverName: editCaregiverName,
+      caregiverPhone: editCaregiverPhone,
+      address: editAddress,
+      preferredService: editPreferredService,
+      profileType: editProfileType,
+      courierItemType: editCourierItemType,
+    } : s));
+    setEditingSeniorId(null);
+  };
 
   // B2B States
   const [contracts, setContracts] = useState<B2BContract[]>(INITIAL_CONTRACTS);
@@ -69,8 +139,58 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
       caregiverPhone: '',
       address: '',
       preferredService: 'Safe Ride',
+      profileType: 'for myself',
+      courierItemType: '',
     });
     setShowAddSenior(false);
+  };
+
+  const handleIntakeSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!onboardEngine || !onAddTrip) return;
+
+    const checklist = {
+      helpToDoor: intakeChecklist.helpToDoor,
+      carryInside: intakeChecklist.carryInside,
+      wellnessCheck: intakeChecklist.wellnessCheck,
+      companionSeat: intakeChecklist.companionSeat,
+    };
+
+    const trip = onboardEngine.createTrip({
+      fromAddress: intakePickup || 'Hudson Senior Center, Hudson FL',
+      toAddress: intakeDropoff || 'Regional Medical Center, Hudson FL',
+      serviceType: intakeService,
+      estimatedMiles: intakeMiles,
+      caregiver: {
+        enabled: intakeService === 'ride' && intakeChecklist.wellnessCheck,
+        patientName: intakeName || 'Intake Patient',
+        caregiverPhone: intakePhone || '727-555-0100',
+        relationship: 'Self',
+        specialNotes: 'HQ Telephone Dispatch Intake',
+      },
+      careChecklist: checklist,
+      customerName: intakeName || 'Intake Patient',
+      customerPhone: intakePhone || '727-555-0100',
+      notes: intakeNotes || 'Intake booked manually by HQ.',
+    });
+
+    onAddTrip(trip);
+
+    // Reset Intake Form
+    setIntakeName('');
+    setIntakePhone('');
+    setIntakePickup('');
+    setIntakeDropoff('');
+    setIntakeService('ride');
+    setIntakeMiles(5.0);
+    setIntakeNotes('');
+    setIntakeChecklist({
+      helpToDoor: true,
+      carryInside: false,
+      wellnessCheck: false,
+      companionSeat: false,
+    });
+    setShowManualIntake(false);
   };
 
   const filteredSeniors = seniors.filter(
@@ -116,7 +236,6 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
           { id: 'ops', label: 'Live Dispatch Feed', icon: Activity },
           { id: 'crm', label: 'Senior CRM Profiles', icon: Users },
           { id: 'b2b', label: 'B2B Contracts', icon: FileText },
-          { id: 'compliance', label: 'NEMT Compliance', icon: ShieldCheck },
         ].map((tab) => {
           const Icon = tab.icon;
           return (
@@ -148,7 +267,7 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
                 <p className="text-[11px] text-slate-500">Simulate telephone intake or external partner requests in Hudson.</p>
               </div>
 
-              <div className="flex flex-row gap-2 w-full sm:w-auto">
+              <div className="flex flex-wrap gap-2 w-full sm:w-auto">
                 <button
                   onClick={() => onInjectMockTrip('ride')}
                   className="flex-1 sm:flex-initial bg-[#1C6E8C] hover:bg-[#135066] text-white text-xs font-bold py-2.5 px-3 rounded-xl shadow cursor-pointer transition-colors text-center"
@@ -161,8 +280,149 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
                 >
                   + Inject Rx Delivery
                 </button>
+                <button
+                  onClick={() => setShowManualIntake(!showManualIntake)}
+                  className="flex-1 sm:flex-initial bg-[#F2785C] hover:bg-[#d4664a] text-white text-xs font-bold py-2.5 px-3 rounded-xl shadow cursor-pointer transition-colors text-center"
+                >
+                  {showManualIntake ? '✕ Hide Intake' : '+ Manual Intake'}
+                </button>
               </div>
             </div>
+
+            {/* Manual Intake Form */}
+            {showManualIntake && (
+              <form onSubmit={handleIntakeSubmit} className="bg-white p-5 rounded-2xl border border-slate-200/60 shadow-md space-y-3 text-left">
+                <h4 className="font-extrabold text-[#0E4257] text-xs pb-1.5 border-b border-slate-100 uppercase tracking-wider">Manual Telephony Dispatch Intake</h4>
+                
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Customer Name</label>
+                    <input
+                      required
+                      type="text"
+                      value={intakeName}
+                      onChange={(e) => setIntakeName(e.target.value)}
+                      placeholder="e.g. Harold Watson"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Customer Phone</label>
+                    <input
+                      required
+                      type="text"
+                      value={intakePhone}
+                      onChange={(e) => setIntakePhone(e.target.value)}
+                      placeholder="727-555-0182"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Pick-up Address</label>
+                    <input
+                      required
+                      type="text"
+                      value={intakePickup}
+                      onChange={(e) => setIntakePickup(e.target.value)}
+                      placeholder="e.g. Hudson Senior Center, Hudson FL"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Drop-off Address</label>
+                    <input
+                      required
+                      type="text"
+                      value={intakeDropoff}
+                      onChange={(e) => setIntakeDropoff(e.target.value)}
+                      placeholder="e.g. Regional Medical Center, Hudson FL"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Service Type</label>
+                    <select
+                      value={intakeService}
+                      onChange={(e) => setIntakeService(e.target.value as ServiceType)}
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    >
+                      <option value="ride">Ride Service</option>
+                      <option value="delivery">Prescription Delivery</option>
+                      <option value="grocery">Grocery Errand</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Estimated Distance (Miles)</label>
+                    <input
+                      type="number"
+                      step="0.1"
+                      min="0.1"
+                      value={intakeMiles}
+                      onChange={(e) => setIntakeMiles(parseFloat(e.target.value) || 1)}
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Special Instructions / Dispatch Notes</label>
+                    <input
+                      type="text"
+                      value={intakeNotes}
+                      onChange={(e) => setIntakeNotes(e.target.value)}
+                      placeholder="e.g. Driver needs to carry bags inside"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                </div>
+
+                {/* Compassion Care checklist for intake */}
+                <div className="bg-[#F1F6F7]/60 p-3 rounded-xl border border-slate-150 space-y-2">
+                  <span className="text-[10px] font-extrabold text-[#1C6E8C] uppercase tracking-wider block">Intake Specialized Care Checklist:</span>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {[
+                      { id: 'helpToDoor', label: 'Door Escort (+$2.00)' },
+                      { id: 'carryInside', label: 'Carry-In (+$3.00)' },
+                      { id: 'wellnessCheck', label: 'Wellness Check (+$5.00)' },
+                      { id: 'companionSeat', label: 'Companion (FREE)' },
+                    ].map((item) => (
+                      <label key={item.id} className="flex items-center gap-1.5 text-xs text-[#0E4257] font-bold cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={intakeChecklist[item.id as keyof typeof intakeChecklist]}
+                          onChange={(e) => setIntakeChecklist({
+                            ...intakeChecklist,
+                            [item.id]: e.target.checked
+                          })}
+                          className="rounded text-[#3BA99C] focus:ring-[#3BA99C] h-3.5 w-3.5"
+                        />
+                        <span>{item.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowManualIntake(false)}
+                    className="border border-slate-200 text-slate-500 py-1.5 px-4 rounded-lg text-xs"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="bg-[#F2785C] hover:bg-[#d4664a] text-white py-1.5 px-4 rounded-lg text-xs font-bold shadow"
+                  >
+                    Dispatch & Push to Driver Queue
+                  </button>
+                </div>
+              </form>
+            )}
 
             {/* List of active requests */}
             <div className="space-y-3">
@@ -335,6 +595,45 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
                   </div>
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Caregiver Phone</label>
+                    <input
+                      type="text"
+                      value={newSenior.caregiverPhone}
+                      onChange={(e) => setNewSenior({ ...newSenior, caregiverPhone: e.target.value })}
+                      placeholder="e.g. 727-555-0143"
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Profile Type</label>
+                    <select
+                      value={newSenior.profileType}
+                      onChange={(e) => setNewSenior({ ...newSenior, profileType: e.target.value })}
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    >
+                      <option value="for myself">for myself</option>
+                      <option value="caregiver">caregiver</option>
+                      <option value="courier">courier</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-slate-400">Courier Item Type (if courier)</label>
+                    <select
+                      value={newSenior.courierItemType}
+                      onChange={(e) => setNewSenior({ ...newSenior, courierItemType: e.target.value })}
+                      className="w-full mt-1 p-2 bg-slate-50 border border-slate-200 rounded-lg text-xs"
+                    >
+                      <option value="">None</option>
+                      <option value="Rx Medication">Rx Medication</option>
+                      <option value="Groceries">Groceries</option>
+                      <option value="Documents">Documents</option>
+                      <option value="Other">Other</option>
+                    </select>
+                  </div>
+                </div>
+
                 <div>
                   <label className="text-[10px] font-bold text-slate-400">Residential Address (For Quick Pickups)</label>
                   <input
@@ -377,35 +676,207 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
 
             {/* List of registered seniors */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredSeniors.map((senior) => (
-                <div key={senior.id} className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h4 className="font-extrabold text-[#0E4257] text-sm">{senior.name}</h4>
-                      <span className="text-[10px] font-bold text-slate-400">Age {senior.age} • Patient ID: {senior.id}</span>
-                    </div>
-                    <span className="bg-[#1C6E8C]/10 text-[#1C6E8C] text-[9px] font-black py-0.5 px-2 rounded-full uppercase">
-                      Senior Profile
-                    </span>
-                  </div>
+              {filteredSeniors.map((senior) => {
+                const isEditing = editingSeniorId === senior.id;
 
-                  <div className="space-y-1.5 text-xs text-slate-600 border-t border-slate-50 pt-2">
-                    <p><strong className="text-[#0E4257]">Physical Condition:</strong> {senior.condition}</p>
-                    <p><strong className="text-slate-800">Primary Caregiver:</strong> {senior.caregiverName} ({senior.caregiverPhone})</p>
-                    <p className="truncate"><strong className="text-slate-800">Address:</strong> {senior.address}</p>
-                    <p className="bg-orange-50/50 p-2 rounded-lg border border-orange-100 text-[10px] text-orange-950 leading-relaxed font-medium mt-1">
-                      <strong>Companion Notes:</strong> {senior.notes}
-                    </p>
+                if (isEditing) {
+                  return (
+                    <div key={senior.id} className="bg-slate-50 p-4 rounded-2xl border-2 border-[#1C6E8C] shadow-md space-y-2 text-left">
+                      <div className="flex justify-between items-center pb-1.5 border-b border-slate-200">
+                        <span className="text-[10px] font-black text-[#1C6E8C] uppercase">Edit ID: {senior.id}</span>
+                        <span className="bg-[#1C6E8C] text-white text-[8px] font-black py-0.5 px-1.5 rounded uppercase">Editing</span>
+                      </div>
+                      
+                      <div className="space-y-2 pt-1 text-xs">
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-400 block">Senior Name</label>
+                          <input
+                            type="text"
+                            value={editName}
+                            onChange={(e) => setEditName(e.target.value)}
+                            className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Age</label>
+                            <input
+                              type="number"
+                              value={editAge}
+                              onChange={(e) => setEditAge(parseInt(e.target.value) || senior.age)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Preferred Service</label>
+                            <input
+                              type="text"
+                              value={editPreferredService}
+                              onChange={(e) => setEditPreferredService(e.target.value)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Profile Type</label>
+                            <select
+                              value={editProfileType}
+                              onChange={(e) => setEditProfileType(e.target.value)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            >
+                              <option value="for myself">for myself</option>
+                              <option value="caregiver">caregiver</option>
+                              <option value="courier">courier</option>
+                            </select>
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Courier Item</label>
+                            <select
+                              value={editCourierItemType}
+                              onChange={(e) => setEditCourierItemType(e.target.value)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            >
+                              <option value="">None</option>
+                              <option value="Rx Medication">Rx Medication</option>
+                              <option value="Groceries">Groceries</option>
+                              <option value="Documents">Documents</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-400 block">Physical Condition</label>
+                          <input
+                            type="text"
+                            value={editCondition}
+                            onChange={(e) => setEditCondition(e.target.value)}
+                            className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                          />
+                        </div>
+
+                        <div className="grid grid-cols-2 gap-2">
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Caregiver Name</label>
+                            <input
+                              type="text"
+                              value={editCaregiverName}
+                              onChange={(e) => setEditCaregiverName(e.target.value)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            />
+                          </div>
+                          <div>
+                            <label className="text-[9px] font-bold text-slate-400 block">Caregiver Phone</label>
+                            <input
+                              type="text"
+                              value={editCaregiverPhone}
+                              onChange={(e) => setEditCaregiverPhone(e.target.value)}
+                              className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-400 block">Residential Address</label>
+                          <input
+                            type="text"
+                            value={editAddress}
+                            onChange={(e) => setEditAddress(e.target.value)}
+                            className="w-full p-1 border border-slate-350 rounded bg-white text-xs"
+                          />
+                        </div>
+
+                        <div>
+                          <label className="text-[9px] font-bold text-slate-400 block">Companion Notes</label>
+                          <textarea
+                            value={editNotes}
+                            onChange={(e) => setEditNotes(e.target.value)}
+                            className="w-full p-1 border border-slate-350 rounded bg-white text-[11px] h-12 resize-none"
+                          />
+                        </div>
+
+                        <div className="flex gap-1.5 justify-end pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setEditingSeniorId(null)}
+                            className="bg-slate-200 hover:bg-slate-300 text-slate-700 text-[10px] font-bold py-1 px-2.5 rounded transition-colors"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleSaveEdit(senior.id)}
+                            className="bg-[#3BA99C] hover:bg-[#2c857b] text-white text-[10px] font-bold py-1 px-2.5 rounded transition-colors"
+                          >
+                            Save
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                return (
+                  <div key={senior.id} className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm space-y-2 relative overflow-hidden flex flex-col justify-between">
+                    <div>
+                      <div className="flex justify-between items-start">
+                        <div>
+                          <h4 className="font-extrabold text-[#0E4257] text-sm">{senior.name}</h4>
+                          <span className="text-[10px] font-bold text-slate-400">Age {senior.age} • Patient ID: {senior.id}</span>
+                        </div>
+                        <div className="flex flex-col items-end gap-1">
+                          <span className="bg-[#1C6E8C]/10 text-[#1C6E8C] text-[9px] font-black py-0.5 px-2 rounded-full uppercase">
+                            {senior.preferredService || 'Senior Profile'}
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Display Profile Tags */}
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        <span className={`text-[9px] font-black py-0.5 px-2 rounded-full uppercase border ${
+                          senior.profileType === 'caregiver' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' :
+                          senior.profileType === 'courier' ? 'bg-purple-50 text-purple-700 border-purple-100' :
+                          'bg-sky-50 text-sky-700 border-sky-100'
+                        }`}>
+                          👤 {senior.profileType || 'for myself'}
+                        </span>
+                        {senior.courierItemType && (
+                          <span className="bg-indigo-50 text-indigo-700 border border-indigo-100 text-[9px] font-black py-0.5 px-2 rounded-full uppercase">
+                            📦 {senior.courierItemType}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="space-y-1.5 text-xs text-slate-600 border-t border-slate-50 pt-2 mt-2">
+                        <p><strong className="text-[#0E4257]">Physical Condition:</strong> {senior.condition}</p>
+                        <p><strong className="text-slate-800">Primary Caregiver:</strong> {senior.caregiverName} ({senior.caregiverPhone})</p>
+                        <p className="truncate"><strong className="text-slate-800">Address:</strong> {senior.address}</p>
+                        <p className="bg-orange-50/50 p-2 rounded-lg border border-orange-100 text-[10px] text-orange-950 leading-relaxed font-medium mt-1">
+                          <strong>Companion Notes:</strong> {senior.notes}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 flex justify-end">
+                      <button
+                        onClick={() => handleStartEdit(senior)}
+                        className="flex items-center gap-1 text-[10px] text-[#1C6E8C] hover:text-[#135066] font-extrabold cursor-pointer border border-[#1C6E8C]/20 hover:border-[#1C6E8C]/50 px-2 py-1 rounded-lg transition-all animate-fade-in"
+                      >
+                        <Edit2 size={10} />
+                        <span>Edit Profile</span>
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
 
         {activeTab === 'b2b' && (
           <div className="space-y-4">
-            {/* Overview description */}
             <div className="bg-white p-4 rounded-2xl border border-slate-100 shadow-sm">
               <h4 className="text-sm font-extrabold text-[#0E4257]">B2B Pharmacy & Clinic Partnership Contracts</h4>
               <p className="text-xs text-slate-500 mt-1 leading-relaxed">
@@ -520,83 +991,6 @@ export const BackendDashboard: React.FC<BackendDashboardProps> = ({
                 </div>
               </div>
             )}
-          </div>
-        )}
-
-        {activeTab === 'compliance' && (
-          <div className="space-y-4">
-            {/* Compliance card */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                <ShieldCheck size={20} className="text-[#3BA99C]" />
-                <h4 className="text-sm font-extrabold text-[#0E4257]">NEMT Florida Regulatory Compliance Registry</h4>
-              </div>
-
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Non-Emergency Medical Transportation (NEMT) in Florida requires stringent auditing to operate Medicaid and pharmacy broker networks. Below is the active credential check for OnRoute assets.
-              </p>
-
-              {/* Grid checklist */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-                {[
-                  {
-                    title: 'Florida Commercial Auto Insurance Policy',
-                    meta: 'NEMT endorsement coverage verified up to $1,000,000',
-                    checked: true,
-                  },
-                  {
-                    title: 'Hybrid Battery & Emissions Safety Diagnostics',
-                    meta: 'Inspected by Pasco Fleet Safety Services on June 12, 2026',
-                    checked: true,
-                  },
-                  {
-                    title: 'Driver Level 2 Background Screenings',
-                    meta: 'FDLE clearance certificates on file for Scott, Maria & Marcus',
-                    checked: true,
-                  },
-                  {
-                    title: 'Elderly Escort & Door-Step Handshake Standards',
-                    meta: '100% of driver partners completed specialized senior assistance certification',
-                    checked: true,
-                  },
-                ].map((item, i) => (
-                  <div key={i} className="p-3 bg-[#F1F6F7] rounded-xl border border-slate-200/50 flex items-start gap-2.5">
-                    <div className="w-5 h-5 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0 mt-0.5">
-                      <CheckCircle size={12} />
-                    </div>
-                    <div>
-                      <h5 className="text-xs font-bold text-[#0E4257]">{item.title}</h5>
-                      <span className="text-[10px] text-slate-500 leading-normal block mt-0.5">{item.meta}</span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Vehicle mechanical diagnostics */}
-            <div className="bg-white p-5 rounded-2xl border border-slate-100 shadow-sm space-y-3">
-              <div className="flex items-center gap-2 pb-2 border-b border-slate-100">
-                <Wrench size={16} className="text-[#F2785C]" />
-                <h4 className="text-xs font-extrabold text-[#0E4257] uppercase tracking-wider">Fleet Mechanical Audit Registry</h4>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                {[
-                  { plate: 'FL-ONRT1', model: 'Honda Accord 2026 Hybrid (Sedan)', ramp: 'N/A (Comfort Sedan)', inspect: 'Passed (06/15/26)' },
-                  { plate: 'FL-ONRT2', model: 'Honda Civic 2026 Hybrid (Sedan)', ramp: 'N/A (Comfort Sedan)', inspect: 'Passed (05/22/26)' },
-                  { plate: 'FL-ONRT3', model: 'Toyota Camry 2026 Hybrid (Sedan)', ramp: 'N/A (Comfort Sedan)', inspect: 'Passed (06/18/26)' },
-                ].map((veh, idx) => (
-                  <div key={idx} className="p-3 border border-slate-100 rounded-xl bg-slate-50 text-[11px] space-y-1">
-                    <span className="font-mono font-black text-slate-700 bg-slate-200 px-1.5 py-0.5 rounded text-[10px]">
-                      {veh.plate}
-                    </span>
-                    <p className="font-bold text-[#0E4257] mt-1">{veh.model}</p>
-                    <p className="text-slate-500">Ramp status: {veh.ramp}</p>
-                    <p className="text-[#3BA99C] font-semibold">Inspected: {veh.inspect}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
           </div>
         )}
       </div>

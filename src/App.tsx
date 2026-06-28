@@ -430,6 +430,8 @@ export default function App() {
               onManualDispatch={handleManualDispatch}
               onCancelTripAdmin={handleCancelTripAdmin}
               onInjectMockTrip={handleInjectMockTrip}
+              onAddTrip={handleRequestTrip}
+              onboardEngine={onboardEngine}
             />
           </div>
 
